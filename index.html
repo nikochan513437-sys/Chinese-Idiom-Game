@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>成語 RPG 戰鬥 (雙語版)</title>
+    
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 引入 React 和 ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    
+    <!-- 引入 Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- 引入 Framer Motion -->
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+
+    <style>
+        body { margin: 0; padding: 0; background-color: #0f172a; overflow-x: hidden; }
+        /* 螢幕震動特效 */
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+        .shake-screen {
+            animation: shake 0.4s;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+        const { motion, AnimatePresence } = window.Motion;
+
+        // 📚 成語數據庫 (加入英文成語與英文意思)
+        const idiomDatabase = [
+            { 
+                idiom: "一石二鳥", enIdiom: "Kill two birds with one stone",
+                meaning: "做一件事得到兩種好處。", enMeaning: "Achieve two things with a single action.",
+                hint: "類似：一箭雙鵰、摸蜊仔兼洗褲" 
+            },
+            { 
+                idiom: "半途而廢", enIdiom: "Give up halfway",
+                meaning: "指做事不能堅持到底，中途停頓，有始無終。", enMeaning: "Fail to complete a task and stop in the middle.",
+                hint: "類似：功虧一簣、有始無終" 
+            },
+            { 
+                idiom: "畫蛇添足", enIdiom: "Draw a snake and add feet",
+                meaning: "比喻做多餘的事，反而不恰當。", enMeaning: "Ruin the effect by adding something superfluous.",
+                hint: "類似：多此一舉、弄巧成拙" 
+            },
+            { 
+                idiom: "對牛彈琴", enIdiom: "Play the lute to a cow",
+                meaning: "比喻對不懂道理的人講道理，也用來譏笑說話的人不看對象。", enMeaning: "Address the wrong audience or talk over someone's head.",
+                hint: "類似：雞同鴨講、白費口舌" 
+            },
+            { 
+                idiom: "守株待兔", enIdiom: "Stand by a stump waiting for a hare",
+                meaning: "比喻死守經驗，不知變通。也比喻妄想不勞而獲。", enMeaning: "Wait idly for opportunities instead of taking action.",
+                hint: "類似：好逸惡勞、坐享其成" 
+            },
+            { 
+                idiom: "拔苗助長", enIdiom: "Pull up seedlings to help them grow",
+                meaning: "比喻違反事物發展的客觀規律，急於求成，反而把事情弄糟。", enMeaning: "Spoil things by being too impatient for results.",
+                hint: "類似：欲速則不達、揠苗助長" 
+            },
+            { 
+                idiom: "亡羊補牢", enIdiom: "Mend the fold after the sheep is lost",
+                meaning: "比喻出了問題以後想辦法補救，可以防止繼續受損失。", enMeaning: "Take action to prevent further loss after a mistake.",
+                hint: "類似：知錯能改、防微杜漸" 
+            },
+            { 
+                idiom: "掩耳盜鈴", enIdiom: "Plug one's ears while stealing a bell",
+                meaning: "比喻自己欺騙自己，明明掩蓋不住的事情偏要想法子掩蓋。", enMeaning: "Deceive oneself about something that is obvious to others.",
+                hint: "類似：自欺欺人、鴕鳥心態" 
+            },
+            { 
+                idiom: "井底之蛙", enIdiom: "Frog in a well",
+                meaning: "比喻見識狹窄的人。", enMeaning: "A person with a narrow, limited view of the world.",
+                hint: "類似：坐井觀天、目光短淺" 
+            },
+            { 
+                idiom: "狐假虎威", enIdiom: "Fox borrowing the tiger's might",
+                meaning: "比喻仰仗或倚仗別人的權勢來欺壓、恐嚇人。", enMeaning: "Bully others by flaunting one's powerful connections.",
+                hint: "類似：狗仗人勢、仗勢欺人" 
+            },
+            { 
+                idiom: "自相矛盾", enIdiom: "Self-contradictory",
+                meaning: "比喻自己說話做事前後抵觸。", enMeaning: "Say or do things that contradict each other.",
+                hint: "類似：破綻百出、前後不一" 
+            },
+            { 
+                idiom: "刻舟求劍", enIdiom: "Mark the boat to find the sword",
+                meaning: "比喻不懂事物已發展變化而仍靜止地看問題。", enMeaning: "Take measures without considering changes in circumstances.",
+                hint: "類似：食古不化、不知變通" 
+            },
+            { 
+                idiom: "杯弓蛇影", enIdiom: "Mistake the bow's shadow for a snake",
+                meaning: "比喻因疑神疑鬼而引起恐懼。", enMeaning: "Be overly suspicious and frighten oneself.",
+                hint: "類似：草木皆兵、疑神疑鬼" 
+            },
+            { 
+                idiom: "盲人摸象", enIdiom: "Blind men feeling an elephant",
+                meaning: "比喻對事物只憑片面的了解或局部的經驗，就亂加猜測。", enMeaning: "Draw conclusions from incomplete information.",
+                hint: "類似：管中窺豹、以偏概全" 
+            },
+            { 
+                idiom: "濫竽充數", enIdiom: "Pass oneself off as one of the players in an ensemble",
+                meaning: "比喻沒有真才實學的人混在內行人之中，或以次充好。", enMeaning: "Fill a post without real qualifications.",
+                hint: "類似：魚目混珠、名不副實" 
+            }
+        ];
+
+        const MAX_PLAYER_HP = 100;
+        const MAX_BOSS_HP = 300;
+        const BOSS_DAMAGE = 20;
+
+        const shuffleArray = (array) => {
+            const newArr = [...array];
+            for (let i = newArr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
+            }
+            return newArr;
+        };
+
+        function IdiomRPGGame() {
+            const [gameState, setGameState] = useState('start'); 
+            const [playerHP, setPlayerHP] = useState(MAX_PLAYER_HP);
+            const [bossHP, setBossHP] = useState(MAX_BOSS_HP);
+            const [correctCount, setCorrectCount] = useState(0);
+            
+            const [currentQuestion, setCurrentQuestion] = useState(null);
+            const [options, setOptions] = useState([]);
+            const [hintsRemaining, setHintsRemaining] = useState(3);
+            const [showHintText, setShowHintText] = useState(false);
+            
+            const [playerAnim, setPlayerAnim] = useState('idle');
+            const [bossAnim, setBossAnim] = useState('idle');
+            const [feedback, setFeedback] = useState(null); 
+            const [isProcessing, setIsProcessing] = useState(false);
+            const [showAttackEffect, setShowAttackEffect] = useState(false);
+            const [screenShake, setScreenShake] = useState(false);
+
+            // 武器升級系統
+            const getWeapon = (count) => {
+                if (count < 3) return { name: "木劍", level: 1, emoji: "🗡️", color: "text-gray-400", damage: 15 };
+                if (count < 6) return { name: "長矛", level: 2, emoji: "🔱", color: "text-blue-400", damage: 25 };
+                if (count < 9) return { name: "手槍", level: 3, emoji: "🔫", color: "text-green-400", damage: 40 };
+                if (count < 12) return { name: "霰彈槍", level: 4, emoji: "💥", color: "text-purple-400", damage: 60 };
+                return { name: "狙擊槍", level: 5, emoji: "🎯", color: "text-yellow-400", damage: 100 };
+            };
+
+            const currentWeapon = getWeapon(correctCount);
+
+            const generateQuestion = useCallback(() => {
+                const correctIdiom = idiomDatabase[Math.floor(Math.random() * idiomDatabase.length)];
+                
+                const distractors = [];
+                while (distractors.length < 3) {
+                    const randomIdiom = idiomDatabase[Math.floor(Math.random() * idiomDatabase.length)];
+                    // 確保不重複且不是正確答案
+                    if (randomIdiom.idiom !== correctIdiom.idiom && !distractors.find(d => d.meaning === randomIdiom.meaning)) {
+                        distractors.push({ meaning: randomIdiom.meaning, enMeaning: randomIdiom.enMeaning });
+                    }
+                }
+                
+                const allOptions = shuffleArray([
+                    { meaning: correctIdiom.meaning, enMeaning: correctIdiom.enMeaning }, 
+                    ...distractors
+                ]);
+                
+                setCurrentQuestion(correctIdiom);
+                setOptions(allOptions);
+                setIsProcessing(false);
+                setFeedback(null);
+                setShowHintText(false);
+            }, []);
+
+            const startGame = () => {
+                setPlayerHP(MAX_PLAYER_HP);
+                setBossHP(MAX_BOSS_HP);
+                setCorrectCount(0);
+                setHintsRemaining(3);
+                setGameState('playing');
+                generateQuestion();
+            };
+
+            const useHint = () => {
+                if (hintsRemaining > 0 && !isProcessing && !showHintText) {
+                    setHintsRemaining(prev => prev - 1);
+                    setShowHintText(true);
+                }
+            };
+
+            const handleAnswer = (selectedOption) => {
+                if (isProcessing) return;
+                setIsProcessing(true);
+
+                const isCorrect = selectedOption.meaning === currentQuestion.meaning;
+
+                if (isCorrect) {
+                    setPlayerAnim('attack');
+                    setShowAttackEffect(true);
+                    
+                    setTimeout(() => {
+                        setBossAnim('hurt');
+                        setScreenShake(true);
+                        setFeedback({ type: 'correct', message: `暴擊！造成 ${currentWeapon.damage} 點傷害！` });
+                        
+                        const newBossHP = Math.max(0, bossHP - currentWeapon.damage);
+                        setBossHP(newBossHP);
+                        setCorrectCount(prev => prev + 1);
+                        
+                        setTimeout(() => {
+                            setShowAttackEffect(false);
+                            setScreenShake(false);
+                            if (newBossHP === 0) {
+                                setGameState('won');
+                            } else {
+                                generateQuestion();
+                            }
+                            setPlayerAnim('idle');
+                            setBossAnim('idle');
+                        }, 1200);
+                    }, 300);
+
+                } else {
+                    setBossAnim('attack');
+                    setTimeout(() => {
+                        setPlayerAnim('hurt');
+                        setScreenShake(true);
+                        setFeedback({ type: 'incorrect', message: `回答錯誤！受到 ${BOSS_DAMAGE} 點傷害` });
+                        
+                        const newPlayerHP = Math.max(0, playerHP - BOSS_DAMAGE);
+                        setPlayerHP(newPlayerHP);
+                        
+                        setTimeout(() => {
+                            setScreenShake(false);
+                            if (newPlayerHP === 0) {
+                                setGameState('lost');
+                            } else {
+                                generateQuestion();
+                            }
+                            setPlayerAnim('idle');
+                            setBossAnim('idle');
+                        }, 1200);
+                    }, 300);
+                }
+            };
+
+            const playerVariants = {
+                idle: { y: 0, rotate: 0 },
+                attack: { x: 20, y: -20, scale: 1.2, transition: { duration: 0.2, yoyo: 1 } },
+                hurt: { x: [-10, 10, -10, 10, 0], filter: "brightness(0.5) sepia(1) hue-rotate(-50deg) saturate(5)", transition: { duration: 0.4 } }
+            };
+
+            const bossVariants = {
+                idle: { y: [0, -10, 0], transition: { duration: 2, repeat: Infinity } },
+                attack: { y: 30, scale: 1.3, transition: { duration: 0.2, yoyo: 1 } },
+                hurt: { x: [-20, 20, -20, 20, 0], scale: 0.9, filter: "brightness(2) sepia(1) hue-rotate(300deg) saturate(5)", transition: { duration: 0.4 } }
+            };
+
+            const ProgressBar = ({ current, max, colorClass }) => (
+                <div className="w-full h-4 bg-gray-700 rounded-full overflow-hidden border-2 border-gray-900 relative">
+                    <div 
+                        className={`h-full ${colorClass} transition-all duration-300 ease-out`}
+                        style={{ width: `${(current / max) * 100}%` }}
+                    />
+                </div>
+            );
+
+            if (gameState === 'start') {
+                return (
+                    <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-4 font-sans text-white">
+                        <div className="max-w-md w-full bg-slate-800 p-8 rounded-2xl shadow-2xl text-center border-4 border-indigo-500">
+                            <h1 className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-orange-500 mb-6 drop-shadow-md">
+                                成語 RPG 戰鬥！
+                            </h1>
+                            <div className="text-6xl mb-6">🐉 ⚔️ 🛡️</div>
+                            <p className="text-lg text-slate-300 mb-8">
+                                選出正確的成語含義（中英雙語）來攻擊怪物。連續答對可以升級武器，傷害會大幅提升！
+                            </p>
+                            <button 
+                                onClick={startGame}
+                                className="w-full py-4 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white text-xl font-bold rounded-xl shadow-lg transform transition active:scale-95"
+                            >
+                                開始戰鬥
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState === 'won' || gameState === 'lost') {
+                const isWin = gameState === 'won';
+                return (
+                    <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-4 font-sans text-white">
+                        <motion.div 
+                            initial={{ scale: 0.8, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            className="max-w-md w-full bg-slate-800 p-8 rounded-2xl shadow-2xl text-center border-4 border-indigo-500"
+                        >
+                            <h1 className={`text-5xl font-black mb-4 ${isWin ? 'text-yellow-400' : 'text-red-500'}`}>
+                                {isWin ? '戰鬥勝利！' : '遊戲結束'}
+                            </h1>
+                            <div className="text-6xl mb-6">
+                                {isWin ? '🏆🥳🎉' : '💀😭💔'}
+                            </div>
+                            <p className="text-xl mb-2">
+                                {isWin ? '你成功擊敗了成語怪獸！' : '怪獸太強大了，你倒下了...'}
+                            </p>
+                            <p className="text-md text-slate-400 mb-8">
+                                答對次數: {correctCount} <br/>
+                                最終武器: {currentWeapon.emoji} {currentWeapon.name} (Lv.{currentWeapon.level}) <br/>
+                                最終傷害力: {currentWeapon.damage}
+                            </p>
+                            <button 
+                                onClick={startGame}
+                                className="w-full py-4 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white text-xl font-bold rounded-xl shadow-lg transform transition active:scale-95"
+                            >
+                                再玩一次
+                            </button>
+                        </motion.div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className={`min-h-screen bg-slate-900 flex flex-col items-center py-6 px-4 font-sans text-white ${screenShake ? 'shake-screen' : ''}`}>
+                    <div className="max-w-3xl w-full flex flex-col gap-4">
+                        
+                        {/* ================= 頂部工具列 (提示按鈕) ================= */}
+                        <div className="flex justify-end">
+                            <button 
+                                onClick={useHint}
+                                disabled={hintsRemaining === 0 || isProcessing || showHintText}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold shadow-md transition ${
+                                    hintsRemaining > 0 && !showHintText ? 'bg-yellow-500 hover:bg-yellow-400 text-yellow-900' : 'bg-gray-700 text-gray-500 cursor-not-allowed'
+                                }`}
+                            >
+                                💡 提示 ({hintsRemaining}/3)
+                            </button>
+                        </div>
+
+                        {/* ================= BOSS 區域 ================= */}
+                        <div className="bg-slate-800 rounded-2xl p-4 border-b-4 border-red-900 shadow-xl relative">
+                            <div className="flex justify-between items-center mb-2">
+                                <span className="font-bold text-red-400 text-lg">成語惡龍</span>
+                                <span className="font-mono text-red-300">{bossHP} / {MAX_BOSS_HP} HP</span>
+                            </div>
+                            <ProgressBar current={bossHP} max={MAX_BOSS_HP} colorClass="bg-red-500" />
+                            
+                            <div className="flex flex-col items-center mt-6 relative">
+                                {/* 攻擊特效動畫 */}
+                                <AnimatePresence>
+                                    {showAttackEffect && (
+                                        <motion.div
+                                            initial={{ y: 150, scale: 0.5, opacity: 1 }}
+                                            animate={{ y: 0, scale: 3, opacity: 0 }}
+                                            transition={{ duration: 0.4, ease: "easeOut" }}
+                                            className="absolute z-20 text-6xl pointer-events-none"
+                                        >
+                                            {currentWeapon.emoji}
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+
+                                <motion.div 
+                                    variants={bossVariants}
+                                    animate={bossAnim}
+                                    className="text-8xl drop-shadow-2xl z-10"
+                                >
+                                    🐉
+                                </motion.div>
+                                
+                                <div className="mt-4 bg-slate-900 border-2 border-red-500/50 rounded-xl p-4 text-center w-full shadow-inner relative overflow-hidden">
+                                    <span className="text-sm text-red-400 font-bold uppercase tracking-widest block mb-1">怪獸使出了成語攻擊：</span>
+                                    <span className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-red-400 to-yellow-400 tracking-widest block">
+                                        {currentQuestion?.idiom}
+                                    </span>
+                                    <span className="text-md text-yellow-200/70 font-medium block mt-1 italic">
+                                        "{currentQuestion?.enIdiom}"
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* ================= 提示文字顯示區 ================= */}
+                        <AnimatePresence>
+                            {showHintText && (
+                                <motion.div 
+                                    initial={{ opacity: 0, y: -10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0 }}
+                                    className="bg-yellow-900/80 border-2 border-yellow-500 text-yellow-200 p-3 rounded-xl text-center font-bold shadow-lg"
+                                >
+                                    💡 提示：{currentQuestion?.hint}
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+
+                        {/* ================= 玩家區域 ================= */}
+                        <div className="bg-slate-800 rounded-2xl p-4 border-t-4 border-blue-900 shadow-xl relative">
+                            <div className="flex justify-between items-center mb-2">
+                                <span className="font-bold text-blue-400 text-lg">勇者 (你)</span>
+                                <span className="font-mono text-blue-300">{playerHP} / {MAX_PLAYER_HP} HP</span>
+                            </div>
+                            <ProgressBar current={playerHP} max={MAX_PLAYER_HP} colorClass="bg-blue-500" />
+                            
+                            <div className="flex justify-between items-end mt-6 px-8">
+                                <div className="flex flex-col items-center bg-slate-900/50 p-3 rounded-xl border border-slate-700">
+                                    <span className="text-xs text-slate-400 uppercase font-bold mb-1">武器 Lv.{currentWeapon.level}</span>
+                                    <span className="text-4xl">{currentWeapon.emoji}</span>
+                                    <span className={`text-sm font-bold mt-1 ${currentWeapon.color}`}>{currentWeapon.name}</span>
+                                    <span className="text-xs text-red-400 font-bold">傷害: {currentWeapon.damage}</span>
+                                </div>
+
+                                <motion.div 
+                                    variants={playerVariants}
+                                    animate={playerAnim}
+                                    className="text-7xl drop-shadow-2xl z-10"
+                                >
+                                    🧑‍🚀
+                                </motion.div>
+                            </div>
+                        </div>
+
+                        {/* ================= 反饋提示 ================= */}
+                        {feedback && (
+                            <motion.div 
+                                initial={{ opacity: 0, scale: 0.8 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                className={`text-center font-black text-xl py-2 rounded-xl shadow-lg z-30 ${
+                                    feedback.type === 'correct' ? 'bg-green-500 text-green-900' : 'bg-red-500 text-red-900'
+                                }`}
+                            >
+                                {feedback.message}
+                            </motion.div>
+                        )}
+
+                        {/* ================= 選項區域 ================= */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+                            {options.map((option, index) => (
+                                <button
+                                    key={index}
+                                    onClick={() => handleAnswer(option)}
+                                    disabled={isProcessing}
+                                    className={`
+                                        p-4 rounded-xl text-left shadow-md transition-all duration-200 flex flex-col justify-center
+                                        border-2 border-slate-600 bg-slate-700 hover:bg-slate-600 hover:border-blue-400 hover:shadow-blue-500/20
+                                        active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed
+                                        ${isProcessing && option.meaning === currentQuestion?.meaning ? 'bg-green-600 border-green-400 text-white' : ''}
+                                        ${isProcessing && feedback?.type === 'incorrect' && option.meaning !== currentQuestion?.meaning ? 'opacity-30' : ''}
+                                    `}
+                                >
+                                    <span className="font-medium text-lg mb-1">{option.meaning}</span>
+                                    <span className="text-sm text-slate-300 italic">{option.enMeaning}</span>
+                                </button>
+                            ))}
+                        </div>
+
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<IdiomRPGGame />);
+    </script>
+</body>
+</html>
